@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Daily">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9b7bff"/>
+      <stop offset="100%" stop-color="#6a45ff"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="256" y1="128" x2="256" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffe9a8"/>
+      <stop offset="38%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f2eeff"/>
+    </linearGradient>
+    <linearGradient id="flame-inner" x1="256" y1="200" x2="256" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffd166"/>
+      <stop offset="100%" stop-color="#ffb454"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="292" r="148" fill="#ffffff" opacity="0.1"/>
+  <!-- streak flame -->
+  <path fill="url(#flame)" d="M256 116c-14 44-58 62-74 108-14 40-10 86 22 118 32 32 82 40 118 18 44-26 58-78 40-124-14-36-42-62-62-92-10 24-26 38-44 38s-34-14-44-38c-8 18-18 32-26 72z"/>
+  <path fill="url(#flame-inner)" d="M256 196c-8 24-28 36-36 62-8 24-2 50 20 66 22 16 52 14 72-4 22-20 24-50 10-74-8-14-22-28-34-42-4 12-12 20-20 20s-16-8-20-20c-2 6-4 12-8 24z"/>
+  <!-- completion check -->
+  <circle cx="356" cy="356" r="62" fill="#3ddc97"/>
+  <path fill="none" stroke="#0a1a12" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" d="M328 356l22 22 44-48"/>
+</svg>

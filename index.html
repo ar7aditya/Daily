@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#0f1115" id="meta-theme" />
+<meta name="description" content="Track daily streaks, skincare & hair routine, to-dos, and weekly & monthly targets. Works offline." />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Daily" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<title>Daily</title>
+
+<!-- no-flash theme bootstrap -->
+<script>
+(function(){
+  try{
+    var k='daily.theme', t=localStorage.getItem(k);
+    var dark = t==='dark' || (t!=='light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark?'dark':'light');
+  }catch(e){ document.documentElement.setAttribute('data-theme','dark'); }
+})();
+</script>
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7/babel.min.js" crossorigin></script>
+
+<style>
+  [data-theme="dark"]{
+    --bg:#0f1115; --bg2:#161922; --card:#1b1f2a; --card2:#222736;
+    --line:#2a3040; --text:#e8eaf0; --muted:#8a91a6; --muted2:#5f6678;
+    --accent:#7c5cff; --accent2:#9b7bff; --accent-soft:rgba(124,92,255,.14);
+    --good:#3ddc97; --warn:#ffb454; --bad:#ff6b6b; --gold:#ffd166;
+    --shadow:0 6px 24px rgba(0,0,0,.4);
+  }
+  [data-theme="light"]{
+    --bg:#f6f7fb; --bg2:#eceef5; --card:#ffffff; --card2:#f1f2f8;
+    --line:#e3e6ef; --text:#1a1d26; --muted:#646b80; --muted2:#9aa0b4;
+    --accent:#6a45ff; --accent2:#7c5cff; --accent-soft:rgba(106,69,255,.10);
+    --good:#1fae74; --warn:#cc8a1a; --bad:#e25555; --gold:#d9a300;
+    --shadow:0 6px 24px rgba(80,90,140,.14);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    overscroll-behavior-y:none;transition:background .25s,color .2s;}
+  body{padding-bottom:env(safe-area-inset-bottom);}
+  .mono{font-family:'DM Mono',monospace;}
+  #root{max-width:560px;margin:0 auto;min-height:100vh;}
+  .app{padding:14px 14px 100px;}
+  .head{display:flex;align-items:flex-end;justify-content:space-between;margin:6px 2px 16px;}
+  .head h1{font-size:24px;margin:0;font-weight:700;letter-spacing:-.5px;}
+  .head .date{color:var(--muted);font-size:13px;margin-top:3px;}
+  .head .nav{display:flex;gap:6px;align-items:center;}
+  .iconbtn{background:var(--card);border:1px solid var(--line);color:var(--text);
+    width:36px;height:36px;border-radius:10px;font-size:16px;display:flex;
+    align-items:center;justify-content:center;cursor:pointer;transition:.12s;}
+  .iconbtn:active{transform:scale(.94);}
+  .iconbtn:disabled{cursor:default;opacity:.35;}
+  .today-pill{background:var(--accent);border:none;color:#fff;font-size:12px;
+    padding:0 12px;height:36px;border-radius:10px;font-weight:600;cursor:pointer;}
+
+  .section-title{font-size:13px;text-transform:uppercase;letter-spacing:1px;
+    color:var(--muted);margin:22px 4px 10px;font-weight:600;display:flex;
+    justify-content:space-between;align-items:center;}
+  .section-title .count{color:var(--muted2);font-weight:500;text-transform:none;letter-spacing:0;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:6px;margin-bottom:12px;box-shadow:var(--shadow);}
+
+  .streaks{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .streak{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:14px;cursor:pointer;position:relative;overflow:hidden;transition:.15s;box-shadow:var(--shadow);}
+  .streak.on{border-color:var(--accent);}
+  [data-theme="dark"] .streak.on{background:linear-gradient(160deg,#241f3d,#1b1f2a);}
+  [data-theme="light"] .streak.on{background:linear-gradient(160deg,#efeaff,#fff);}
+  .streak:active{transform:scale(.97);}
+  .streak .emoji{font-size:22px;}
+  .streak .name{font-size:14px;font-weight:600;margin-top:8px;}
+  .streak .row{display:flex;align-items:center;justify-content:space-between;margin-top:10px;}
+  .streak .flame{font-size:13px;color:var(--gold);font-weight:700;}
+  .streak .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;}
+  .streak.on .check{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+  .routine-group{margin-bottom:6px;}
+  .rg-label{font-size:12px;font-weight:700;color:var(--accent2);margin:8px 10px 4px;
+    text-transform:uppercase;letter-spacing:.5px;}
+  .ritem{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;cursor:pointer;}
+  .ritem:active{background:var(--card2);}
+  .ritem .num{width:20px;color:var(--muted2);font-size:12px;font-weight:700;text-align:center;}
+  .ritem .box{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);
+    flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;transition:.12s;}
+  .ritem.done .box{background:var(--good);border-color:var(--good);color:#08120d;}
+  .ritem .label{font-size:14px;flex:1;}
+  .ritem.done .label{color:var(--muted);text-decoration:line-through;}
+
+  .list .item{display:flex;align-items:center;gap:11px;padding:11px 12px;}
+  .list .item .box{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);
+    flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:13px;color:transparent;cursor:pointer;transition:.12s;}
+  .list .item.done .box{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .list .item .txt{flex:1;font-size:14px;}
+  .list .item.done .txt{color:var(--muted);text-decoration:line-through;}
+  .list .item .del{color:var(--muted2);font-size:18px;cursor:pointer;padding:2px 6px;opacity:.6;}
+  .list .item .del:active{opacity:1;}
+  .add{display:flex;gap:8px;padding:8px 10px;align-items:center;}
+  .input{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit;}
+  .input:focus{border-color:var(--accent);}
+  .notearea{width:100%;min-height:90px;resize:vertical;line-height:1.55;}
+  .flbl{display:block;font-size:11px;color:var(--muted2);margin:0 2px 5px;font-weight:600;}
+  .add button{background:var(--accent);border:none;color:#fff;width:40px;height:40px;
+    border-radius:10px;font-size:22px;cursor:pointer;flex:0 0 auto;}
+  .add button:active{transform:scale(.92);}
+  .empty{color:var(--muted2);font-size:13px;text-align:center;padding:16px;}
+
+  .prog{height:6px;background:var(--bg2);border-radius:6px;overflow:hidden;margin:2px 4px 0;}
+  .prog i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--good));transition:width .5s cubic-bezier(.16,1,.3,1);}
+
+  .tabbar{position:fixed;bottom:0;left:0;right:0;
+    background:color-mix(in srgb,var(--bg) 88%,transparent);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-top:1px solid var(--line);display:flex;
+    padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:50;}
+  .tabbar .inner{max-width:560px;margin:0 auto;width:100%;display:flex;}
+  .tab{flex:1;background:none;border:none;color:var(--muted2);font-size:10.5px;font-weight:500;
+    display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px;
+    font-family:inherit;transition:.12s;}
+  .tab .ic{font-size:20px;}
+  .tab.active{color:var(--accent2);}
+  .tab:active{transform:scale(.92);}
+
+  .stat-row{display:flex;gap:10px;margin-bottom:4px;}
+  .stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center;box-shadow:var(--shadow);}
+  .stat .v{font-size:22px;font-weight:700;}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:2px;}
+  .week-strip{display:flex;justify-content:space-between;gap:4px;margin:0 2px 8px;}
+  .wd{flex:1;text-align:center;cursor:pointer;}
+  .wd .dot{height:30px;border-radius:9px;background:var(--bg2);display:flex;align-items:center;
+    justify-content:center;font-size:12px;font-weight:700;color:var(--muted2);border:1px solid var(--line);transition:.12s;}
+  [data-theme="dark"] .wd-l1 .dot{background:rgba(61,220,151,.22);color:#3ddc97;border-color:rgba(61,220,151,.45);}
+  [data-theme="dark"] .wd-l2 .dot{background:rgba(61,220,151,.42);color:#3ddc97;border-color:rgba(61,220,151,.6);}
+  [data-theme="dark"] .wd-l3 .dot{background:rgba(61,220,151,.65);color:#08120d;border-color:rgba(61,220,151,.8);}
+  [data-theme="dark"] .wd-l4 .dot{background:var(--good);color:#08120d;border-color:var(--good);}
+  [data-theme="light"] .wd-l1 .dot{background:rgba(31,174,116,.18);color:#1fae74;border-color:rgba(31,174,116,.4);}
+  [data-theme="light"] .wd-l2 .dot{background:rgba(31,174,116,.38);color:#1fae74;border-color:rgba(31,174,116,.55);}
+  [data-theme="light"] .wd-l3 .dot{background:rgba(31,174,116,.58);color:#08120d;border-color:rgba(31,174,116,.75);}
+  [data-theme="light"] .wd-l4 .dot{background:var(--good);color:#fff;border-color:var(--good);}
+  .wd.sel .dot{outline:2px solid var(--accent);outline-offset:1px;}
+  .wd .dl{font-size:10px;color:var(--muted2);margin-top:3px;}
+
+  .btn{background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:10px;
+    padding:10px 16px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit;transition:.12s;}
+  .btn:active{transform:scale(.97);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.danger{color:var(--bad);border-color:var(--bad);}
+  .row-edit{display:flex;align-items:center;gap:8px;padding:8px 10px;}
+  .row-edit .grip{color:var(--muted2);display:flex;flex-direction:column;gap:2px;}
+  .row-edit .grip button{background:none;border:none;color:var(--muted2);cursor:pointer;font-size:11px;padding:0;line-height:1;}
+  .row-edit .input{flex:1 1 auto;min-width:0;}
+  .row-edit .em{flex:0 0 46px;width:46px;text-align:center;padding-left:6px;padding-right:6px;}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;}
+  .chip{padding:6px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);
+    color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent2);}
+  .muted-p{font-size:13px;color:var(--muted);margin:2px 4px 12px;line-height:1.5;}
+  .note-status{font-size:11px;color:var(--muted2);font-weight:500;transition:opacity .25s;}
+  .note-status.on{color:var(--good);}
+  .period-nav{display:flex;align-items:center;gap:8px;margin:0 2px 10px;}
+  .period-nav .lbl{flex:1;text-align:center;font-size:13px;font-weight:600;color:var(--text);}
+  .btn-sm{background:var(--bg2);border:1px solid var(--line);color:var(--accent2);border-radius:8px;
+    padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .btn-sm:active{transform:scale(.96);}
+  .list .item .txt-input{flex:1;font-size:14px;min-width:0;}
+  .section-title .actions{display:flex;align-items:center;gap:8px;}
+
+  .datebtn{background:none;border:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;
+    padding:2px 0;display:inline-flex;align-items:center;gap:5px;}
+  .datebtn:active{opacity:.6;}
+  .rflame{font-size:12px;font-weight:700;color:var(--gold);flex:0 0 auto;margin-left:4px;}
+  .ritem.done .rflame{opacity:.6;}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:300;display:flex;
+    align-items:flex-end;justify-content:center;animation:fade .2s ease;}
+  .sheet{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;
+    width:100%;max-width:560px;padding:16px 14px calc(20px + env(safe-area-inset-bottom));
+    box-shadow:0 -10px 40px rgba(0,0,0,.4);animation:slideUp .25s cubic-bezier(.16,1,.3,1);}
+  @keyframes slideUp{from{transform:translateY(30px);opacity:.6;}to{transform:none;opacity:1;}}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;}
+  .cal-dow span{text-align:center;font-size:11px;font-weight:700;color:var(--muted2);}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-cell{position:relative;aspect-ratio:1;border:1px solid var(--line);background:var(--bg2);
+    color:var(--text);border-radius:10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:.12s;}
+  .cal-cell:active{transform:scale(.92);}
+  .cal-cell:disabled{opacity:.3;cursor:default;}
+  [data-theme="dark"] .cal-cell.cal-l1{background:rgba(61,220,151,.22);border-color:rgba(61,220,151,.45);color:#3ddc97;}
+  [data-theme="dark"] .cal-cell.cal-l2{background:rgba(61,220,151,.42);border-color:rgba(61,220,151,.6);color:#3ddc97;}
+  [data-theme="dark"] .cal-cell.cal-l3{background:rgba(61,220,151,.65);border-color:rgba(61,220,151,.8);color:#08120d;}
+  [data-theme="dark"] .cal-cell.cal-l4{background:var(--good);border-color:var(--good);color:#08120d;}
+  [data-theme="light"] .cal-cell.cal-l1{background:rgba(31,174,116,.18);border-color:rgba(31,174,116,.4);color:#1fae74;}
+  [data-theme="light"] .cal-cell.cal-l2{background:rgba(31,174,116,.38);border-color:rgba(31,174,116,.55);color:#1fae74;}
+  [data-theme="light"] .cal-cell.cal-l3{background:rgba(31,174,116,.58);border-color:rgba(31,174,116,.75);color:#08120d;}
+  [data-theme="light"] .cal-cell.cal-l4{background:var(--good);border-color:var(--good);color:#fff;}
+  .cal-cell.today{box-shadow:inset 0 0 0 1.5px var(--gold);}
+  .cal-cell.sel{outline:2px solid var(--accent);outline-offset:1px;}
+  .cal-dot{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:currentColor;}
+  .cal-foot{display:flex;gap:8px;margin-top:14px;}
+  .cal-foot .btn{flex:1;}
+
+  .kpi{font-size:12px;font-weight:700;color:var(--muted);background:var(--bg2);border:1px solid var(--line);
+    border-radius:8px;padding:3px 8px;}
+  .kpi.gold{color:var(--gold);}
+  .heat-months{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin:0 0 3px 2px;
+    font-size:9px;color:var(--muted2);font-weight:600;height:12px;overflow:hidden;}
+  .heat-months span{white-space:nowrap;}
+  .heat{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;}
+  .heat .hc{aspect-ratio:1;border-radius:3px;background:var(--bg2);border:1px solid var(--line);transition:.12s;}
+  .heat .hc.on{background:var(--good);border-color:var(--good);}
+  .heat .hc.tdy{box-shadow:inset 0 0 0 1.5px var(--gold);}
+  .heat-legend{font-size:11px;color:var(--muted2);margin-top:8px;}
+
+  .fade{animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+  .pop{animation:pop .5s ease;}
+  @keyframes pop{0%{transform:scale(1);}40%{transform:scale(1.04);}100%{transform:scale(1);}}
+  .particle{position:fixed;font-size:24px;pointer-events:none;z-index:999;animation:floatUp 3s cubic-bezier(.16,1,.3,1) forwards;}
+  @keyframes floatUp{0%{opacity:1;transform:translateY(0) scale(.6) rotate(0);}100%{opacity:0;transform:translateY(-90px) scale(1.3) rotate(40deg);}}
+  .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--card);
+    border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;font-size:13px;
+    box-shadow:var(--shadow);z-index:200;animation:fade .2s ease;}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important;}
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+/* ---------- defaults (stable ids = backward compatible with v1) ---------- */
+const DEFAULT_HABITS = [
+  {id:'meditation', name:'Meditation',    emoji:'🧘'},
+  {id:'gym',        name:'Gym',           emoji:'🏋️'},
+  {id:'breakfast',  name:'Healthy Bfast', emoji:'🥗'},
+  {id:'nojunk',     name:'No Junk Food',  emoji:'🛡️'},
+  {id:'novel',      name:'Novel',         emoji:'📖'},
+  {id:'step',       name:'4000 Steps',    emoji:'🚶'},
+  {id:'water',      name:'3L Water',      emoji:'💧'},
+  {id:'sleep',      name:'7h Sleep',      emoji:'🛌'},
+];
+const DEFAULT_ROUTINE = [
+  {id:'sunlight',  group:'Morning', label:'☀️ Take sunlight'},
+  {id:'facewash_m',group:'Morning', label:'🧼 Face wash'},
+  {id:'sunscream', group:'Morning', label:'🧴 Sunscream'},
+  {id:'vitd',      group:'Evening', label:'💊  Vitamin D'},
+];
+const TABS=[['today','✦','Today'],['streaks','🔥','Streaks'],['routine','🧴','Routine'],['targets','🎯','Targets'],['settings','⚙️','Settings']];
+const TAB_IDS=TABS.map(t=>t[0]);
+
+/* ---------- date helpers ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseK=s=>{const p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d;};
+const fmtLong=d=>d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+const monthKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+function weekKey(d){
+  const x=new Date(d);x.setHours(0,0,0,0);
+  x.setDate(x.getDate()+3-((x.getDay()+6)%7));
+  const wk1=new Date(x.getFullYear(),0,4);
+  const n=1+Math.round(((x-wk1)/86400000-3+((wk1.getDay()+6)%7))/7);
+  return `${x.getFullYear()}-W${pad(n)}`;
+}
+const startOfWeek=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
+const addWeeks=(d,n)=>addDays(startOfWeek(d),n*7);
+const addMonths=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,1);
+function fmtWeekRange(d){
+  const s=startOfWeek(d),e=addDays(s,6);
+  if(s.getMonth()===e.getMonth())return `${s.toLocaleDateString(undefined,{month:'short',day:'numeric'})} – ${e.getDate()}, ${e.getFullYear()}`;
+  return `${s.toLocaleDateString(undefined,{month:'short',day:'numeric'})} – ${e.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}`;
+}
+const canNextWeek=d=>startOfWeek(addWeeks(d,1))<=startOfWeek(today());
+const canNextMonth=d=>addMonths(d,1)<=new Date(today().getFullYear(),today().getMonth(),1);
+
+/* ---------- storage + defensive hydration ---------- */
+const LS='daily.v1';
+const uid=()=>Math.random().toString(36).slice(2,9);
+function defaults(){return {config:{habits:DEFAULT_HABITS,routine:DEFAULT_ROUTINE},days:{},weekly:{},monthly:{}};}
+function hydrate(saved){
+  const d=defaults();
+  const s=saved&&typeof saved==='object'?saved:{};
+  return {
+    config:{
+      habits: Array.isArray(s.config?.habits)&&s.config.habits.length ? s.config.habits : d.config.habits,
+      routine: Array.isArray(s.config?.routine)&&s.config.routine.length ? s.config.routine : d.config.routine,
+    },
+    days: s.days&&typeof s.days==='object' ? s.days : {},
+    weekly: s.weekly&&typeof s.weekly==='object' ? s.weekly : {},
+    monthly: s.monthly&&typeof s.monthly==='object' ? s.monthly : {},
+  };
+}
+function loadState(){try{return hydrate(JSON.parse(localStorage.getItem(LS)));}catch(e){return defaults();}}
+
+/* ---------- haptics ---------- */
+const buzz=(p=15)=>{try{navigator.vibrate&&navigator.vibrate(p);}catch(e){}};
+
+/* ---------- theme ---------- */
+const TKEY='daily.theme';
+function getTheme(){const t=localStorage.getItem(TKEY);if(t==='light'||t==='dark')return t;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);
+  const m=document.getElementById('meta-theme');if(m)m.setAttribute('content',t==='dark'?'#0f1115':'#f6f7fb');}
+
+function dayRec(state,k){return state.days?.[k]||{streaks:{},routine:{},todos:[]};}
+function streakField(state,id,field){
+  let n=0,d=today();
+  for(let i=0;i<3650;i++){
+    const r=state.days?.[keyOf(d)];
+    if(r&&r[field]&&r[field][id]){n++;d=addDays(d,-1);}
+    else if(i===0){d=addDays(d,-1);const r2=state.days?.[keyOf(d)];if(!(r2&&r2[field]&&r2[field][id]))return 0;}
+    else break;
+  }
+  return n;
+}
+const streakLen=(state,id)=>streakField(state,id,'streaks');
+const routineStreak=(state,id)=>streakField(state,id,'routine');
+const dayNum=k=>{const [y,m,d]=k.split('-').map(Number);return Math.floor(Date.UTC(y,m-1,d)/86400000);};
+function bestStreak(state,id,field){
+  const nums=Object.keys(state.days||{}).filter(k=>state.days[k]?.[field]?.[id]).map(dayNum).sort((a,b)=>a-b);
+  let best=0,run=0,prev=null;
+  for(const n of nums){run=(prev!==null&&n-prev===1)?run+1:1;best=Math.max(best,run);prev=n;}
+  return best;
+}
+function monthDoneCount(state,id,field,refDate){
+  const y=refDate.getFullYear(),m=refDate.getMonth();
+  const dim=new Date(y,m+1,0).getDate();
+  const td=today();
+  const elapsed=(y===td.getFullYear()&&m===td.getMonth())?td.getDate():dim;
+  let done=0;
+  for(let d=1;d<=elapsed;d++){
+    const r=state.days?.[keyOf(new Date(y,m,d))];
+    if(r&&r[field]&&r[field][id])done++;
+  }
+  return {done,elapsed,dim};
+}
+function groupsOf(routine){const g=[];routine.forEach(r=>{if(!g.includes(r.group))g.push(r.group);});return g;}
+function habitsDone(state,dayKey,habits){
+  const r=state.days?.[dayKey];
+  return r?habits.filter(h=>r.streaks&&r.streaks[h.id]).length:0;
+}
+function habitLevel(done,total){
+  if(!total||!done)return 0;
+  if(done>=total)return 4;
+  return Math.max(1,Math.ceil(done/total*4));
+}
+function habitLevelClass(done,total,prefix){const lv=habitLevel(done,total);return lv?prefix+'-l'+lv:'';}
+
+/* ---------- App ---------- */
+function App(){
+  const [state,setState]=useState(loadState());
+  const [tab,setTab]=useState(()=>{try{const t=new URLSearchParams(location.search).get('tab');return TAB_IDS.includes(t)?t:'today';}catch(e){return 'today';}});
+  const [theme,setTheme]=useState(getTheme());
+  const [cur,setCur]=useState(today());
+  const [toast,setToast]=useState(null);
+  const [showCal,setShowCal]=useState(false);
+  const k=keyOf(cur);
+  const isToday=k===keyOf(today());
+
+  useEffect(()=>{localStorage.setItem(LS,JSON.stringify(state));},[state]);
+  useEffect(()=>{applyTheme(theme);localStorage.setItem(TKEY,theme);},[theme]);
+  useEffect(()=>{const u=new URL(location.href);tab==='today'?u.searchParams.delete('tab'):u.searchParams.set('tab',tab);history.replaceState({},'',u);},[tab]);
+  useEffect(()=>{const f=()=>{try{const t=new URLSearchParams(location.search).get('tab');setTab(TAB_IDS.includes(t)?t:'today');}catch(e){}};
+    window.addEventListener('popstate',f);return()=>window.removeEventListener('popstate',f);},[]);
+
+  function flash(m){setToast(m);setTimeout(()=>setToast(null),1600);}
+  function update(fn){setState(p=>{const n=structuredClone(p);fn(n);return n;});}
+  function ensureDay(n,kk){n.days=n.days||{};n.days[kk]=n.days[kk]||{streaks:{},routine:{},todos:[]};return n.days[kk];}
+
+  const habits=state.config.habits, routine=state.config.routine;
+
+  function toggleStreak(id){
+    buzz(12);
+    update(n=>{const d=ensureDay(n,k);d.streaks[id]=!d.streaks[id];
+      const allDone=habits.every(h=>d.streaks[h.id]);
+      if(!allDone)delete d.celebrated;
+      else if(isToday&&!d.celebrated){d.celebrated=true;celebrate();buzz([15,30,20,30]);}
+    });
+  }
+  function toggleRoutine(id){buzz(10);update(n=>{const d=ensureDay(n,k);d.routine[id]=!d.routine[id];});}
+  function completeAllRoutine(){
+    buzz(15);
+    update(n=>{const d=ensureDay(n,k);routine.forEach(r=>{d.routine[r.id]=true;});});
+  }
+  function addTodo(t){buzz(10);update(n=>{ensureDay(n,k).todos.push({id:uid(),text:t,done:false});});}
+  function toggleTodo(id){buzz(8);update(n=>{const d=ensureDay(n,k);const x=d.todos.find(t=>t.id===id);if(x)x.done=!x.done;});}
+  function editTodo(id,text){update(n=>{const d=ensureDay(n,k);const x=d.todos.find(t=>t.id===id);if(x)x.text=text.trim()||x.text;});}
+  function delTodo(id){buzz(20);update(n=>{const d=ensureDay(n,k);d.todos=d.todos.filter(t=>t.id!==id);});}
+  function setNote(text){update(n=>{ensureDay(n,k).note=text;});}
+
+  function addTarget(scope,targetKey,t){buzz(10);update(n=>{n[scope]=n[scope]||{};n[scope][targetKey]=n[scope][targetKey]||[];n[scope][targetKey].push({id:uid(),text:t,done:false});});}
+  function toggleTarget(scope,targetKey,id){buzz(8);update(n=>{const a=n[scope]?.[targetKey]||[];const x=a.find(t=>t.id===id);if(x)x.done=!x.done;});}
+  function editTarget(scope,targetKey,id,text){update(n=>{const a=n[scope]?.[targetKey]||[];const x=a.find(t=>t.id===id);if(x)x.text=text.trim()||x.text;});}
+  function delTarget(scope,targetKey,id){buzz(20);update(n=>{if(n[scope]?.[targetKey])n[scope][targetKey]=n[scope][targetKey].filter(t=>t.id!==id);});}
+
+  const rec=dayRec(state,k);
+  const title={today:'Today',streaks:'Streaks',routine:'Routine',targets:'Targets',settings:'Settings'}[tab];
+
+  return (
+    <div className="app">
+      <div className="head">
+        <div>
+          <h1>{title}</h1>
+          {tab!=='settings'
+            ? <button className="date datebtn" onClick={()=>{buzz(8);setShowCal(true);}}>{fmtLong(cur)}{isToday?' · Today':''} <span style={{fontSize:11}}>▾</span></button>
+            : <div className="date">{fmtLong(cur)}</div>}
+        </div>
+        {tab!=='settings' &&
+        <div className="nav">
+          <button className="iconbtn" title="Pick a date" onClick={()=>{buzz(8);setShowCal(true);}}>📅</button>
+          <button className="iconbtn" onClick={()=>{buzz(8);setCur(addDays(cur,-1));}}>‹</button>
+          {!isToday && <button className="today-pill" onClick={()=>{buzz(8);setCur(today());}}>Today</button>}
+          <button className="iconbtn" style={{opacity:isToday?.4:1}} onClick={()=>{const t=addDays(cur,1);if(t<=today()){buzz(8);setCur(t);}}}>›</button>
+        </div>}
+      </div>
+
+      {tab==='today'   && <TodayView key={k} rec={rec} state={state} cur={cur} setCur={setCur} habits={habits} routine={routine}
+                            toggleStreak={toggleStreak} toggleRoutine={toggleRoutine} completeAllRoutine={completeAllRoutine}
+                            addTodo={addTodo} toggleTodo={toggleTodo} editTodo={editTodo} delTodo={delTodo} setNote={setNote}/>}
+      {tab==='streaks' && <StreaksView key={k} rec={rec} state={state} habits={habits} toggleStreak={toggleStreak}/>}
+      {tab==='routine' && <RoutineView key={k} rec={rec} state={state} routine={routine} toggleRoutine={toggleRoutine}/>}
+      {tab==='targets' && <TargetsView state={state} addTarget={addTarget} toggleTarget={toggleTarget} editTarget={editTarget} delTarget={delTarget}/>}
+      {tab==='settings'&& <SettingsView state={state} setState={setState} theme={theme} setTheme={setTheme} flash={flash}/>}
+
+      <div className="tabbar"><div className="inner">
+        {TABS.map(([id,ic,lb])=>(
+          <button key={id} className={'tab'+(tab===id?' active':'')} onClick={()=>{buzz(8);setTab(id);}}>
+            <span className="ic">{ic}</span>{lb}
+          </button>
+        ))}
+      </div></div>
+      {showCal && <CalendarModal state={state} habits={habits} cur={cur}
+        onPick={(d)=>{buzz(10);setCur(d);setShowCal(false);}} onClose={()=>setShowCal(false)}/>}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+/* ---------- Calendar modal (pick any date) ---------- */
+function CalendarModal({state,habits,cur,onPick,onClose}){
+  const [view,setView]=useState(new Date(cur.getFullYear(),cur.getMonth(),1));
+  const y=view.getFullYear(),m=view.getMonth();
+  const first=new Date(y,m,1);
+  const lead=(first.getDay()+6)%7;            // Monday-start offset
+  const dim=new Date(y,m+1,0).getDate();      // days in month
+  const cells=[]; for(let i=0;i<lead;i++)cells.push(null);
+  for(let d=1;d<=dim;d++)cells.push(new Date(y,m,d));
+  const tot=habits.length;
+  const tkey=keyOf(today()), ckey=keyOf(cur);
+  const monthLabel=view.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="sheet" onClick={e=>e.stopPropagation()}>
+        <div className="cal-head">
+          <button className="iconbtn" onClick={()=>setView(new Date(y,m-1,1))}>‹</button>
+          <div style={{fontWeight:700,fontSize:16}}>{monthLabel}</div>
+          <button className="iconbtn" onClick={()=>setView(new Date(y,m+1,1))}>›</button>
+        </div>
+        <div className="cal-dow">{['M','T','W','T','F','S','S'].map((x,i)=><span key={i}>{x}</span>)}</div>
+        <div className="cal-grid">
+          {cells.map((d,i)=>{
+            if(!d)return <span key={'b'+i}/>;
+            const k=keyOf(d);
+            const done=habitsDone(state,k,habits);
+            const cls=habitLevelClass(done,tot,'cal');
+            const future=d>today();
+            return (
+              <button key={k} disabled={future}
+                className={'cal-cell'+(cls?' '+cls:'')+(k===ckey?' sel':'')+(k===tkey?' today':'')}
+                title={done>0?done+'/'+tot+' habits':undefined}
+                onClick={()=>onPick(d)}>
+                {d.getDate()}
+                {done>0 && <i className="cal-dot"/>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="cal-foot">
+          <button className="btn" onClick={()=>{setView(new Date(today().getFullYear(),today().getMonth(),1));onPick(today());}}>Jump to today</button>
+          <button className="btn" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* celebration particles */
+const CELEBRATION_MS=3000;
+function celebrate(){
+  const emojis=['🎉','✨','🔥','💪','⭐','🎊'];
+  for(let i=0;i<14;i++){
+    const el=document.createElement('div');
+    el.className='particle';
+    el.textContent=emojis[i%emojis.length];
+    el.style.left=(10+Math.random()*80)+'%';
+    el.style.top=(40+Math.random()*30)+'%';
+    el.style.animationDelay=(Math.random()*0.4)+'s';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),CELEBRATION_MS+500);
+  }
+}
+
+function WeekStrip({state,cur,setCur,habits}){
+  const start=addDays(cur,-((cur.getDay()+6)%7));
+  const days=[...Array(7)].map((_,i)=>addDays(start,i));
+  const tot=habits.length;
+  return (
+    <div className="week-strip">
+      {days.map(d=>{
+        const dk=keyOf(d);
+        const done=habitsDone(state,dk,habits);
+        const cls=habitLevelClass(done,tot,'wd');
+        const future=d>today();
+        return (
+          <div key={dk} className={'wd '+cls+(dk===keyOf(cur)?' sel':'')}
+               style={{opacity:future?.35:1}} title={done>0?done+'/'+tot+' habits':undefined}
+               onClick={()=>{if(!future){buzz(8);setCur(new Date(d));}}}>
+            <div className="dot">{d.getDate()}</div>
+            <div className="dl">{'MTWTFSS'[(d.getDay()+6)%7]}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TodayView({rec,state,cur,setCur,habits,routine,toggleStreak,toggleRoutine,completeAllRoutine,addTodo,toggleTodo,editTodo,delTodo,setNote}){
+  const sDone=habits.filter(s=>rec.streaks[s.id]).length;
+  const rDone=routine.filter(i=>rec.routine[i.id]).length;
+  const tDone=rec.todos.filter(t=>t.done).length;
+  const allDone=habits.length&&sDone===habits.length;
+  const [noteLocal,setNoteLocal]=useState(rec.note||'');
+  const [noteSaved,setNoteSaved]=useState(false);
+  const debounceRef=useRef(null);
+  const savedRef=useRef(null);
+  useEffect(()=>{
+    if(noteLocal===(rec.note||''))return;
+    clearTimeout(debounceRef.current);
+    debounceRef.current=setTimeout(()=>{
+      setNote(noteLocal);
+      setNoteSaved(true);
+      clearTimeout(savedRef.current);
+      savedRef.current=setTimeout(()=>setNoteSaved(false),2000);
+    },400);
+    return()=>clearTimeout(debounceRef.current);
+  },[noteLocal,rec.note,setNote]);
+  return (
+    <div className="fade">
+      <WeekStrip state={state} cur={cur} setCur={setCur} habits={habits}/>
+      <div className="stat-row">
+        <div className="stat"><div className="v">{sDone}/{habits.length}</div><div className="l">Habits</div></div>
+        <div className="stat"><div className="v">{rDone}/{routine.length}</div><div className="l">Routine</div></div>
+        <div className="stat"><div className="v">{tDone}/{rec.todos.length||0}</div><div className="l">To-dos</div></div>
+      </div>
+
+      <div className="section-title">Streaks {allDone && <span className="count">all done 🎉</span>}</div>
+      <div className={'streaks'+(allDone?' pop':'')}>
+        {habits.map(s=>(
+          <div key={s.id} className={'streak'+(rec.streaks[s.id]?' on':'')} onClick={()=>toggleStreak(s.id)}>
+            <div className="emoji">{s.emoji}</div>
+            <div className="name">{s.name}</div>
+            <div className="row"><span className="flame">🔥 {streakLen(state,s.id)}</span><span className="check">✓</span></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="section-title">
+        <span>Routine</span>
+        <span className="actions">
+          {routine.length>0&&rDone<routine.length&&
+            <button type="button" className="btn-sm" onClick={()=>completeAllRoutine()}>Complete all</button>}
+          <span className="count">{rDone}/{routine.length}</span>
+        </span>
+      </div>
+      <div className="card"><RoutineGroups routine={routine} rec={rec} state={state} toggle={toggleRoutine}/></div>
+
+      <div className="section-title">To-do today <span className="count">{tDone}/{rec.todos.length}</span></div>
+      <EditList items={rec.todos} onToggle={toggleTodo} onEdit={editTodo} onDel={delTodo} onAdd={addTodo} ph="Add a task for today…"/>
+
+      <div className="section-title">
+        <span>Note</span>
+        {noteSaved&&<span className="count note-status on">Saved</span>}
+      </div>
+      <div className="card" style={{padding:10}}>
+        <textarea className="input notearea" value={noteLocal} placeholder="Write a note for this day — how you felt, what happened…"
+          onChange={e=>setNoteLocal(e.target.value)}/>
+      </div>
+    </div>
+  );
+}
+
+function RoutineGroups({routine,rec,state,toggle}){
+  return groupsOf(routine).map(g=>(
+    <div className="routine-group" key={g}>
+      <div className="rg-label">{g}</div>
+      {routine.filter(it=>it.group===g).map((it,i)=>{
+        const s=routineStreak(state,it.id);
+        return (
+        <div key={it.id} className={'ritem'+(rec.routine[it.id]?' done':'')} onClick={()=>toggle(it.id)}>
+          <span className="num">{i+1}</span><span className="box">✓</span><span className="label">{it.label}</span>
+          {s>0 && <span className="rflame">🔥{s}</span>}
+        </div>
+        );
+      })}
+    </div>
+  ));
+}
+
+function StreaksView({rec,state,habits,toggleStreak}){
+  return (
+    <div className="fade">
+      <div className="streaks" style={{marginBottom:12}}>
+        {habits.map(s=>(
+          <div key={s.id} className={'streak'+(rec.streaks[s.id]?' on':'')} onClick={()=>toggleStreak(s.id)}>
+            <div className="emoji">{s.emoji}</div>
+            <div className="name">{s.name}</div>
+            <div className="row"><span className="flame">🔥 {streakLen(state,s.id)}</span><span className="check">✓</span></div>
+          </div>
+        ))}
+      </div>
+      <div className="section-title">Consistency</div>
+      {habits.map(s=><HabitConsistency key={s.id} state={state} habit={s}/>)}
+    </div>
+  );
+}
+
+/* GitHub-style calendar heatmap of consistency for one habit */
+function Heatmap({state,habit,field='streaks',weeks=18}){
+  const start=addDays(today(),-(weeks*7-1));
+  const aligned=addDays(start,-((start.getDay()+6)%7)); // back to Monday
+  const days=[]; let d=new Date(aligned);
+  while(d<=today()){days.push(new Date(d));d=addDays(d,1);}
+  const tkey=keyOf(today());
+  // month labels: mark the first column of each month
+  const monthMarks=[];
+  let lastMonth=-1;
+  for(let i=0;i<days.length;i+=7){
+    const mth=days[i].getMonth();
+    monthMarks.push(mth!==lastMonth?days[i].toLocaleDateString(undefined,{month:'short'}):'');
+    lastMonth=mth;
+  }
+  return (
+    <div>
+      <div className="heat-months">{monthMarks.map((mm,i)=><span key={i}>{mm}</span>)}</div>
+      <div className="heat">
+        {days.map(dd=>{
+          const k=keyOf(dd), r=state.days?.[k];
+          const done=r&&r[field]&&r[field][habit.id];
+          return <span key={k} title={k+(done?' ✓':'')}
+            className={'hc'+(done?' on':'')+(k===tkey?' tdy':'')}/>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+function HabitConsistency({state,habit}){
+  const cur=streakLen(state,habit.id);
+  const best=bestStreak(state,habit.id,'streaks');
+  const mo=monthDoneCount(state,habit.id,'streaks',today());
+  const pct=mo.elapsed?Math.round(mo.done/mo.elapsed*100):0;
+  return (
+    <div className="card" style={{padding:'14px 14px 12px',marginBottom:12}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontSize:18}}>{habit.emoji}</span>
+        <span style={{fontWeight:700,fontSize:15,flex:1}}>{habit.name}</span>
+        <span className="kpi gold">🔥 {cur}</span>
+        <span className="kpi">⭐ {best}</span>
+        <span className="kpi">{pct}%</span>
+      </div>
+      <Heatmap state={state} habit={habit}/>
+      <div className="heat-legend">Last 18 weeks · {mo.done}/{mo.elapsed} days this month</div>
+    </div>
+  );
+}
+
+function RoutineView({rec,state,routine,toggleRoutine}){
+  return (
+    <div className="fade">
+      {groupsOf(routine).map(g=>{
+        const items=routine.filter(i=>i.group===g);
+        const dn=items.filter(i=>rec.routine[i.id]).length;
+        return (
+          <div key={g}>
+            <div className="section-title">{g} <span className="count">{dn}/{items.length}</span></div>
+            <div className="prog"><i style={{width:(items.length?dn/items.length*100:0)+'%'}}/></div>
+            <div className="card" style={{marginTop:8}}>
+              {items.map((it,i)=>{
+                const s=routineStreak(state,it.id);
+                return (
+                <div key={it.id} className={'ritem'+(rec.routine[it.id]?' done':'')} onClick={()=>toggleRoutine(it.id)}>
+                  <span className="num">{i+1}</span><span className="box">✓</span><span className="label">{it.label}</span>
+                  <span className="rflame">🔥 {s}</span>
+                </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+
+      <div className="section-title">Consistency</div>
+      {routine.map(it=><RoutineConsistency key={it.id} state={state} item={it}/>)}
+    </div>
+  );
+}
+
+function RoutineConsistency({state,item}){
+  const cur=routineStreak(state,item.id);
+  const best=bestStreak(state,item.id,'routine');
+  const mo=monthDoneCount(state,item.id,'routine',today());
+  const pct=mo.elapsed?Math.round(mo.done/mo.elapsed*100):0;
+  return (
+    <div className="card" style={{padding:'14px 14px 12px',marginBottom:12}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}>
+        <span style={{fontWeight:700,fontSize:15,flex:1}}>{item.label}</span>
+        <span className="kpi gold">🔥 {cur}</span>
+        <span className="kpi">⭐ {best}</span>
+        <span className="kpi">{pct}%</span>
+      </div>
+      <Heatmap state={state} habit={{id:item.id}} field="routine"/>
+      <div className="heat-legend">Last 18 weeks · {mo.done}/{mo.elapsed} days this month</div>
+    </div>
+  );
+}
+
+function TargetsView({state,addTarget,toggleTarget,editTarget,delTarget}){
+  const [weekRef,setWeekRef]=useState(today());
+  const [monthRef,setMonthRef]=useState(today());
+  const wk=weekKey(weekRef),mk=monthKey(monthRef);
+  const weekly=state.weekly?.[wk]||[], monthly=state.monthly?.[mk]||[];
+  const monthName=monthRef.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  const weekLabel=fmtWeekRange(weekRef);
+  const isCurWeek=wk===weekKey(today()), isCurMonth=mk===monthKey(today());
+  return (
+    <div className="fade">
+      <div className="section-title">Weekly Targets <span className="count">{weekly.filter(t=>t.done).length}/{weekly.length}</span></div>
+      <div className="period-nav">
+        <button type="button" className="iconbtn" title="Previous week" onClick={()=>{buzz(8);setWeekRef(addWeeks(weekRef,-1));}}>‹</button>
+        <div className="lbl">{weekLabel}{isCurWeek?' · this week':''}</div>
+        <button type="button" className="iconbtn" title="Next week" disabled={!canNextWeek(weekRef)}
+          style={{opacity:canNextWeek(weekRef)?1:.35}} onClick={()=>{if(canNextWeek(weekRef)){buzz(8);setWeekRef(addWeeks(weekRef,1));}}}>›</button>
+      </div>
+      <div className="prog"><i style={{width:(weekly.length?weekly.filter(t=>t.done).length/weekly.length*100:0)+'%'}}/></div>
+      <div style={{marginTop:8}}>
+        <EditList key={wk} items={weekly} onToggle={id=>toggleTarget('weekly',wk,id)} onEdit={(id,text)=>editTarget('weekly',wk,id,text)}
+          onDel={id=>delTarget('weekly',wk,id)} onAdd={t=>addTarget('weekly',wk,t)} ph="Add a weekly target…"/>
+      </div>
+      <div className="section-title" style={{marginTop:24}}>Monthly <span className="count">{monthly.filter(t=>t.done).length}/{monthly.length}</span></div>
+      <div className="period-nav">
+        <button type="button" className="iconbtn" title="Previous month" onClick={()=>{buzz(8);setMonthRef(addMonths(monthRef,-1));}}>‹</button>
+        <div className="lbl">{monthName}{isCurMonth?' · this month':''}</div>
+        <button type="button" className="iconbtn" title="Next month" disabled={!canNextMonth(monthRef)}
+          style={{opacity:canNextMonth(monthRef)?1:.35}} onClick={()=>{if(canNextMonth(monthRef)){buzz(8);setMonthRef(addMonths(monthRef,1));}}}>›</button>
+      </div>
+      <div className="prog"><i style={{width:(monthly.length?monthly.filter(t=>t.done).length/monthly.length*100:0)+'%'}}/></div>
+      <div style={{marginTop:8}}>
+        <EditList key={mk} items={monthly} onToggle={id=>toggleTarget('monthly',mk,id)} onEdit={(id,text)=>editTarget('monthly',mk,id,text)}
+          onDel={id=>delTarget('monthly',mk,id)} onAdd={t=>addTarget('monthly',mk,t)} ph="Add a monthly target…"/>
+      </div>
+    </div>
+  );
+}
+
+function EditList({items,onToggle,onEdit,onDel,onAdd,ph}){
+  const [v,setV]=useState('');
+  const [editingId,setEditingId]=useState(null);
+  const [editVal,setEditVal]=useState('');
+  const editRef=useRef(null);
+  function submit(){const t=v.trim();if(t){onAdd(t);setV('');}}
+  function startEdit(it){setEditingId(it.id);setEditVal(it.text);setTimeout(()=>editRef.current?.focus(),0);}
+  function commitEdit(id){
+    const t=editVal.trim();
+    if(t)onEdit(id,t);
+    setEditingId(null);
+  }
+  function handleDel(id){if(confirm('Delete this item?'))onDel(id);}
+  return (
+    <div className="card list">
+      {items.length===0 && <div className="empty">Nothing yet — add one below 👇</div>}
+      {items.map(it=>(
+        <div key={it.id} className={'item'+(it.done?' done':'')}>
+          <span className="box" onClick={()=>onToggle(it.id)}>✓</span>
+          {editingId===it.id
+            ? <input ref={editRef} className="input txt-input" value={editVal}
+                onChange={e=>setEditVal(e.target.value)}
+                onBlur={()=>commitEdit(it.id)}
+                onKeyDown={e=>{if(e.key==='Enter')commitEdit(it.id);if(e.key==='Escape')setEditingId(null);}}/>
+            : <span className="txt" onClick={()=>startEdit(it)} title="Tap to edit">{it.text}</span>}
+          <span className="del" onClick={()=>handleDel(it.id)}>×</span>
+        </div>
+      ))}
+      <div className="add">
+        <input className="input" value={v} placeholder={ph} onChange={e=>setV(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submit();}}/>
+        <button onClick={submit}>+</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Bulk update (set many days at once) ---------- */
+function BulkUpdate({habits,routine,onApply,flash}){
+  const t=keyOf(today());
+  const [cat,setCat]=useState('habit');
+  const [sel,setSel]=useState('all');
+  const [from,setFrom]=useState(keyOf(addDays(today(),-6)));
+  const [to,setTo]=useState(t);
+  const [val,setVal]=useState('done');
+  const items=cat==='habit'?habits:routine;
+  const field=cat==='habit'?'streaks':'routine';
+  useEffect(()=>{setSel('all');},[cat]);
+  function apply(){
+    const ids=sel==='all'?items.map(i=>i.id):[sel];
+    if(!ids.length){flash('Nothing to update');return;}
+    if(parseK(from)>parseK(to)){flash('Start date is after end date');return;}
+    const days=Math.round((parseK(to)-parseK(from))/86400000)+1;
+    onApply({field,ids,from,to,value:val==='done'});
+    flash(`${val==='done'?'Marked done':'Cleared'} · ${ids.length} item(s) × ${days} day(s)`);
+  }
+  return (
+    <div className="card" style={{padding:14}}>
+      <div className="seg" style={{marginBottom:10}}>
+        <button className={'chip'+(cat==='habit'?' on':'')} onClick={()=>{buzz(8);setCat('habit');}}>Habits</button>
+        <button className={'chip'+(cat==='routine'?' on':'')} onClick={()=>{buzz(8);setCat('routine');}}>Routine</button>
+      </div>
+      <label className="flbl">Item</label>
+      <select className="input" value={sel} onChange={e=>setSel(e.target.value)} style={{marginBottom:12}}>
+        <option value="all">All {cat==='habit'?'habits':'routine steps'}</option>
+        {items.map(i=><option key={i.id} value={i.id}>{cat==='habit'?i.name:i.label}</option>)}
+      </select>
+      <div className="seg" style={{marginBottom:10}}>
+        <button className="chip" onClick={()=>{setFrom(keyOf(addDays(today(),-6)));setTo(t);}}>Last 7d</button>
+        <button className="chip" onClick={()=>{setFrom(keyOf(addDays(today(),-29)));setTo(t);}}>Last 30d</button>
+        <button className="chip" onClick={()=>{const d=today();setFrom(keyOf(new Date(d.getFullYear(),d.getMonth(),1)));setTo(t);}}>This month</button>
+      </div>
+      <div style={{display:'flex',gap:10,marginBottom:12}}>
+        <div style={{flex:1}}>
+          <label className="flbl">From</label>
+          <input type="date" className="input" value={from} max={t} onChange={e=>setFrom(e.target.value)}/>
+        </div>
+        <div style={{flex:1}}>
+          <label className="flbl">To</label>
+          <input type="date" className="input" value={to} max={t} onChange={e=>setTo(e.target.value)}/>
+        </div>
+      </div>
+      <div className="seg" style={{marginBottom:12}}>
+        <button className={'chip'+(val==='done'?' on':'')} onClick={()=>setVal('done')}>✓ Mark done</button>
+        <button className={'chip'+(val==='clear'?' on':'')} onClick={()=>setVal('clear')}>✗ Clear</button>
+      </div>
+      <button className="btn primary" style={{width:'100%'}} onClick={apply}>Apply to range</button>
+    </div>
+  );
+}
+
+/* ---------- Settings ---------- */
+function SettingsView({state,setState,theme,setTheme,flash}){
+  const fileRef=useRef();
+  function exportData(){
+    buzz(15);
+    const blob=new Blob([JSON.stringify({app:'daily',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    a.href=url;a.download=`daily-backup-${keyOf(today())}.json`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    flash('Backup exported');
+  }
+  async function importFile(e){
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    try{
+      const parsed=JSON.parse(await f.text());
+      const payload=parsed&&parsed.data?parsed.data:parsed;
+      if(!payload||typeof payload!=='object'||Array.isArray(payload))throw 0;
+      setState(hydrate(payload));flash('Backup imported');buzz([15,30,20,30]);
+    }catch(err){flash('Import failed — invalid file');buzz([50,30,50]);}
+    finally{e.target.value='';}
+  }
+  function reset(){
+    if(!confirm('Reset ALL data? Streaks, routines, todos and targets will be wiped. This cannot be undone.'))return;
+    setState(defaults());buzz([50,30,50]);flash('All data reset');
+  }
+
+  function bulkApply({field,ids,from,to,value}){
+    setState(p=>{
+      const n=structuredClone(p); n.days=n.days||{};
+      let a=parseK(from), b=parseK(to); if(b<a){const t=a;a=b;b=t;}
+      for(let d=new Date(a); d<=b; d=addDays(d,1)){
+        const k=keyOf(d);
+        n.days[k]=n.days[k]||{streaks:{},routine:{},todos:[]};
+        n.days[k][field]=n.days[k][field]||{};
+        ids.forEach(id=>{ if(value) n.days[k][field][id]=true; else delete n.days[k][field][id]; });
+      }
+      return n;
+    });
+    buzz([15,30,20,30]);
+  }
+
+  /* config editors */
+  function setHabits(fn){setState(p=>{const n=structuredClone(p);fn(n.config.habits);return n;});}
+  function setRoutine(fn){setState(p=>{const n=structuredClone(p);fn(n.config.routine);return n;});}
+  const move=(arr,i,dir)=>{const j=i+dir;if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]];};
+
+  return (
+    <div className="fade">
+      <div className="section-title">Appearance</div>
+      <div className="card" style={{padding:'14px 16px'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+          <span style={{fontSize:14}}>{theme==='dark'?'🌙 Dark mode':'☀️ Light mode'}</span>
+          <button className="btn" onClick={()=>{buzz(10);setTheme(theme==='dark'?'light':'dark');}}>Switch to {theme==='dark'?'light':'dark'}</button>
+        </div>
+      </div>
+
+      <div className="section-title">Manage Habits</div>
+      <p className="muted-p">Rename, re-emoji, reorder or remove your daily streaks.</p>
+      <div className="card">
+        {state.config.habits.map((h,i)=>(
+          <div className="row-edit" key={h.id}>
+            <span className="grip">
+              <button onClick={()=>{buzz(6);setHabits(a=>move(a,i,-1));}}>▲</button>
+              <button onClick={()=>{buzz(6);setHabits(a=>move(a,i,1));}}>▼</button>
+            </span>
+            <input className="input em" value={h.emoji} maxLength={3} onChange={e=>setHabits(a=>{a[i].emoji=e.target.value;})}/>
+            <input className="input" value={h.name} onChange={e=>setHabits(a=>{a[i].name=e.target.value;})}/>
+            <span className="del" style={{color:'var(--bad)',cursor:'pointer',fontSize:18,padding:'0 6px'}}
+              onClick={()=>{buzz(20);setHabits(a=>a.splice(i,1));}}>×</span>
+          </div>
+        ))}
+        <div className="add">
+          <button className="btn primary" style={{width:'100%'}} onClick={()=>{buzz(10);setHabits(a=>a.push({id:uid(),name:'New habit',emoji:'✅'}));}}>+ Add habit</button>
+        </div>
+      </div>
+
+      <div className="section-title">Manage Routine</div>
+      <p className="muted-p">Each step has a label and a group (e.g. Morning / Evening). Type a new group name to create one.</p>
+      <div className="card">
+        {state.config.routine.map((r,i)=>(
+          <div className="row-edit" key={r.id} style={{flexWrap:'wrap'}}>
+            <span className="grip">
+              <button onClick={()=>{buzz(6);setRoutine(a=>move(a,i,-1));}}>▲</button>
+              <button onClick={()=>{buzz(6);setRoutine(a=>move(a,i,1));}}>▼</button>
+            </span>
+            <input className="input" style={{flex:'1 1 60%'}} value={r.label} onChange={e=>setRoutine(a=>{a[i].label=e.target.value;})}/>
+            <input className="input" style={{flex:'0 0 110px'}} value={r.group} list="rgroups" onChange={e=>setRoutine(a=>{a[i].group=e.target.value;})}/>
+            <span className="del" style={{color:'var(--bad)',cursor:'pointer',fontSize:18,padding:'0 6px'}}
+              onClick={()=>{buzz(20);setRoutine(a=>a.splice(i,1));}}>×</span>
+          </div>
+        ))}
+        <datalist id="rgroups">{groupsOf(state.config.routine).map(g=><option key={g} value={g}/>)}</datalist>
+        <div className="add">
+          <button className="btn primary" style={{width:'100%'}} onClick={()=>{buzz(10);const g=groupsOf(state.config.routine)[0]||'Morning';setRoutine(a=>a.push({id:uid(),group:g,label:'✅ New step'}));}}>+ Add routine step</button>
+        </div>
+      </div>
+
+      <div className="section-title">Bulk Update</div>
+      <p className="muted-p">Mark a habit or routine step done (or clear it) across a whole date range at once — handy for backfilling past days.</p>
+      <BulkUpdate habits={state.config.habits} routine={state.config.routine} onApply={bulkApply} flash={flash}/>
+
+      <div className="section-title">Install App</div>
+      <p className="muted-p">Add Daily to your home screen for full-screen, offline use. The pop-up install banner only appears in Chrome/Edge/Android and only when the app is served over https (or localhost) — not when opened as a file.</p>
+      <div className="card" style={{padding:14}}>
+        <button className="btn primary" style={{width:'100%',marginBottom:10}}
+          onClick={()=>{buzz(10);const r=window.__installPWA&&window.__installPWA();if(!r)flash('Use your browser menu → Add to Home Screen');}}>⬇ Install / Add to Home Screen</button>
+        <p className="muted-p" style={{margin:'4px 2px 0'}}>
+          <b>iPhone/iPad (Safari):</b> tap Share <b>⬆</b> → “Add to Home Screen”.<br/>
+          <b>Android (Chrome):</b> tap ⋮ menu → “Add to Home screen / Install app”.<br/>
+          <b>Desktop (Chrome/Edge):</b> click the install icon in the address bar.
+        </p>
+      </div>
+
+      <div className="section-title">Backup & Restore</div>
+      <p className="muted-p">Your data lives only in this browser. Export a backup regularly so you never lose your streaks — clearing browser data wipes everything otherwise.</p>
+      <div className="card" style={{padding:14}}>
+        <div className="seg">
+          <button className="btn primary" onClick={exportData}>⬇ Export backup</button>
+          <button className="btn" onClick={()=>fileRef.current.click()}>⬆ Import backup</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" style={{display:'none'}} onChange={importFile}/>
+        </div>
+      </div>
+
+      <div className="section-title">Danger Zone</div>
+      <div className="card" style={{padding:14}}>
+        <button className="btn danger" onClick={reset}>Reset all data</button>
+      </div>
+
+      <p className="muted-p" style={{textAlign:'center',marginTop:18,opacity:.7}}>Daily · offline-first PWA · data saved on this device</p>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+
+<!-- service worker + install banner -->
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',(e)=>{e.preventDefault();deferredPrompt=e;
+  const b=document.getElementById('install-banner');if(b)b.style.display='flex';});
+window.addEventListener('appinstalled',()=>{const b=document.getElementById('install-banner');if(b)b.style.display='none';deferredPrompt=null;});
+// returns true if a native prompt was shown, false if the caller should show manual instructions
+window.__installPWA=function(){
+  const b=document.getElementById('install-banner');if(b)b.style.display='none';
+  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(()=>{deferredPrompt=null;});return true;}
+  return false;
+};
+function installPWA(){window.__installPWA();}
+function dismissBanner(){const b=document.getElementById('install-banner');if(b)b.style.display='none';}
+</script>
+<div id="install-banner" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:9999;
+  background:var(--card);border-top:1px solid var(--line);padding:14px 18px calc(14px + env(safe-area-inset-bottom));
+  align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -8px 32px rgba(0,0,0,.3);max-width:560px;margin:0 auto;">
+  <div>
+    <div style="font-size:14px;font-weight:600;color:var(--text);">Install Daily</div>
+    <div style="font-size:12px;color:var(--muted);">Add to home screen for offline use</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-shrink:0;">
+    <button onclick="dismissBanner()" style="background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;">Not now</button>
+    <button onclick="installPWA()" style="background:var(--accent);border:none;color:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;">Install</button>
+  </div>
+</div>
+</body>
+</html>
